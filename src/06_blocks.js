@@ -8,14 +8,14 @@ class BlockEditor{
     this.cats.replaceChildren(...cats.map(([k,n,col])=>h('button',{class:'bk-cat'+(k===this.cat?' on':''),type:'button',role:'tab','aria-selected':k===this.cat?'true':'false',style:`--c:${col}`,data:{cat:k},onclick:()=>{this.cat=k;this.render()}},h('i'),n)));
     this.pal.replaceChildren(...this.defs(this.cat).map(d=>this.node(b(d.id,this.defaults(d)),true)),this.cat==='vars'?btn('New variable','plus',()=>this.newVar(),'small'):'',h('p',{class:'bk-hint'},'Drag a block into the program, or press Enter on it to add it at the end.'));
     this.draw()}
-  defaults(d){const o={};for(const k in d.args){const a=d.args[k];if(a.t==='pin'){const L=this.pins(a.k);o[k]=L.includes(a.d)?a.d:L[0]||a.d}if(a.t==='port'){const L=this.ports(a.k);if(L.length)o[k]=(L.find(x=>x.fit&&x.fit(d.id))||L[0]).v}if(a.t==='var'){const p=this.get();o[k]=p&&p.vars[0]||'x'}}return o}
+  defaults(d){const o={};for(const k in d.args){const a=d.args[k];if(a.t==='pin'){const L=this.pins(a.k).filter(x=>!Object.values(o).includes(x)),no=/\d+$/.exec(a.d)[0],led=a.d==='D13'&&this.led&&this.led();o[k]=L.includes(a.d)?a.d:led&&L.includes(led)?led:(a.k!=='a'&&L.find(x=>/^[A-Z]+/.exec(x)[0]!=='A'&&/\d+$/.exec(x)[0]===no))||L[0]||a.d}if(a.t==='port'){const L=this.ports(a.k);if(L.length)o[k]=(L.find(x=>x.fit&&x.fit(d.id))||L[0]).v}if(a.t==='var'){const p=this.get();o[k]=p&&p.vars[0]||'x'}}return o}
   draw(){const p=this.get(),y=this.ws.scrollTop;if(!p){this.ws.replaceChildren(h('div',{class:'empty'},this.emptyText||'Add a microprocessor to write a program for it.'));return}
     const stack=(k,title,sub)=>h('section',{class:'hat'},h('header',null,h('b',null,title),h('span',null,sub)),this.list(p[k],k));
     this.ws.replaceChildren(stack('setup','When powered on','runs once'),stack('loop','Repeat forever','runs again and again'));this.ws.scrollTop=y}
   list(arr,key){const e=h('div',{class:'bk-list',data:{key}});e._arr=arr;for(const n of arr)e.append(this.node(n));if(!arr.length)e.append(h('div',{class:'bk-drop'},'Drop blocks here'));return e}
   node(n,pal){const d=B[n.t],e=h('div',{class:`bk k-${d.kind}`+(this.sel===n.id?' sel':''),style:`--c:${BCOL[d.cat]}`,data:{id:n.id}});e._n=n;e._pal=pal;
     if(pal){e.tabIndex=0;e.setAttribute('role','button');e.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target===e){ev.preventDefault();this.quickAdd(n)}})}
-    const line=h('div',{class:'bk-line'});for(const tok of d.text.split(/(%[a-z](?![a-z]))/)){const m=/^%([a-z])$/.exec(tok);if(m&&d.args[m[1]])line.append(this.slot(n,m[1],d.args[m[1]],pal));else if(tok.trim())line.append(h('span',null,tok.trim()))}
+    const line=h('div',{class:'bk-line'});for(const tok of d.text.split(/(%[a-z]+)/)){const m=/^%([a-z]+)$/.exec(tok);if(m&&d.args[m[1]])line.append(this.slot(n,m[1],d.args[m[1]],pal));else if(tok.trim())line.append(h('span',null,tok.trim()))}
     e.append(line);(d.bodies||[]).forEach((x,i)=>{if(i)e.append(h('div',{class:'bk-line'},h('span',null,'else')));if(!pal)e.append(this.list(n[x],x));else e.append(h('div',{class:'bk-stub'}))});
     if(d.bodies&&!pal)e.append(h('div',{class:'bk-foot'}));return e}
   slot(n,k,a,pal){const v=n.a[k],set=x=>{n.a[k]=x;this.edited()};

@@ -70,6 +70,30 @@ e = J("(()=>{const e=[...document.querySelectorAll('.screen.on .bk-ws .bk')].fin
 c.key('z', 'KeyZ', 90, 2); check('undo brings it back', prog() == '|ifelse(button){dwrite}{dwrite}', prog())
 ctext('C++ view'); shot('06_cpp'); check('C++ view', 'digitalRead(2) == LOW' in J("document.querySelector('.code').textContent")); c.key('Escape', vk=27)
 
+group('Every block shows all its inputs')
+r = J("""(()=>{const E=OHM.CircuitScreen.ed,R=OHM.RobotScreen,bad=[];let n=0;for(const d of Object.values(OHM.B)){if(d.on==='r')continue;const e=E.node(OHM.b(d.id,E.defaults(d)),true),k=Object.keys(d.args).filter(a=>!d.args[a].hidden);n++;const seen=e.querySelectorAll('.slot,input,select').length;if(seen<k.length||/%[a-z]/.test(e.textContent))bad.push(d.id+' '+seen+'/'+k.length)}return[n,bad]})()"""); check('circuit blocks', r[0] > 40 and not r[1], r)
+J("OHM.App.go('robot',{data:OHM.BP.hexapod.make(),mode:'code'})"); c.pump(.4); r = J("""(()=>{const E=OHM.RobotScreen.ed,bad=[];let n=0;for(const d of Object.values(OHM.B)){if(d.on==='c')continue;const e=E.node(OHM.b(d.id,E.defaults(d)),true),k=Object.keys(d.args);n++;const seen=e.querySelectorAll('.slot,input,select').length;if(seen<k.length||/%[a-z]/.test(e.textContent))bad.push(d.id+' '+seen+'/'+k.length)}return[n,bad]})()"""); check('robot blocks', r[0] > 30 and not r[1], r)
+J("OHM.App.go('circuit',{name:'W',data:OHM.CEX.blink.make()})"); c.pump(.3); click('.screen.on [data-tab="code"]'); c.pump(.3)
+q = J("(()=>{const e=[...document.querySelectorAll('.screen.on .bk-ws .bk')].find(e=>e._n.t==='wait').querySelector('input');const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()"); c.click(*q); c.key('a', 'KeyA', 65, 2); c.cmd('Input.insertText', text='125'); c.key('Enter', vk=13); c.pump(.2); check('a wait time can be typed in', float(J("OHM.CircuitScreen.ed.get().loop.find(n=>n.t==='wait').a.ms")) == 125, J("OHM.CircuitScreen.ed.get().loop.find(n=>n.t==='wait').a.ms"))
+
+group('Kit modules by mouse')
+def kit(k): J(f"OHM.App.go('circuit',{{name:'K',data:OHM.CEX.kit_{k}.make()}})"); c.pump(.35); J("(()=>{const s=OHM.CircuitScreen;s.bench.fit&&s.bench.fit()})()"); c.pump(.2); click('.screen.on .btn.run'); c.pump(.5)
+def at(t, dx=0, dy=0): return J(f"(()=>{{const s=OHM.CircuitScreen,q=s.circuit.parts.find(p=>p.type==='{t}');return s.bench.toPage(q.x+{dx},q.y+{dy})}})()")
+state = lambda t, k: J(f"(()=>{{const s=OHM.CircuitScreen,q=s.circuit.parts.find(p=>p.type==='{t}');return s.sim.st[q.id].{k}}})()"); prop = lambda t, k: J(f"OHM.CircuitScreen.circuit.parts.find(p=>p.type==='{t}').props.{k}")
+kit('k_joy'); a, b_ = at('k_joy', 0, -16), at('k_joy', 40, -50); c.mouse('mouseMoved', *a); c.mouse('mousePressed', *a); c.mouse('mouseMoved', (a[0]+b_[0])/2, (a[1]+b_[1])/2, buttons=1); c.mouse('mouseMoved', *b_, buttons=1); c.pump(.2); v = (prop('k_joy','jx'), prop('k_joy','jy')); c.mouse('mouseReleased', *b_); c.pump(.3); check('joystick follows the mouse and springs back', v[0] > 80 and v[1] != 50 and (prop('k_joy','jx'), prop('k_joy','jy')) == (50, 50), [v, prop('k_joy','jx'), prop('k_joy','jy')])
+c.mouse('mouseMoved', *a); c.mouse('mousePressed', *a); c.mouse('mouseReleased', *a); c.pump(.1); v = state('k_joy', 'down'); c.pump(.8); check('a click pushes the joystick down for a moment', bool(v) and not state('k_joy', 'down'), [v, state('k_joy', 'down')]); shot('60_joy')
+kit('k_enc'); a = at('k_enc', 0, -19); c.mouse('mouseMoved', *a); c.mouse('mousePressed', *a); [c.mouse('mouseMoved', a[0], a[1]-i*8, buttons=1) for i in range(1, 9)]; c.pump(.3); c.mouse('mouseReleased', a[0], a[1]-64); check('the encoder turns with the mouse', prop('k_enc','turn') != 0, prop('k_enc','turn'))
+kit('k_keypad'); seen = {}
+for key, dx, dy in J("(()=>{const o=[],d=OHM.P.k_keypad,s={};for(let y=-d.h/2;y<d.h/2;y+=4)for(let x=-d.w/2;x<d.w/2;x+=4){d.press(s,true,{props:{key:'5'}},x,y);const k=s.key;if(k!=null&&!o.some(q=>q[0]===k))o.push([k,x+8,y+8]);d.press(s,false,{props:{key:'5'}},x,y)}return o})()"):
+    a = at('k_keypad', dx, dy); c.mouse('mouseMoved', *a); c.mouse('mousePressed', *a); c.pump(.16); seen[str(key)] = state('k_keypad', 'key'); c.mouse('mouseReleased', *a); c.pump(.06)
+check('all sixteen keys of the keypad', len(seen) == 16 and all(str(v) == k for k, v in seen.items()), seen)
+kit('k_irrx'); a = at('remote', 0, 0); c.mouse('mouseMoved', *a); c.mouse('mousePressed', *a); c.pump(.3); v = state('remote', 'key'); c.mouse('mouseReleased', *a); check('a button of the remote', v is not None, v)
+kit('k_btn'); a = at('k_btn', 0, -10); c.mouse('mouseMoved', *a); c.mouse('mousePressed', *a); c.pump(.3); v = state('k_btn', 'down'); c.mouse('mouseReleased', *a); c.pump(.1); check('button module goes down and up', bool(v) and not state('k_btn', 'down')); click('.screen.on .btn.run')
+c.key('Escape', vk=27)
+
+group('Flash dialog'); J("OHM.App.go('circuit',{name:'F',data:OHM.CEX.kit_k_dht.make()})"); c.pump(.3); ctext('Flash'); c.pump(.3); shot('61_flash')
+check('opens from the top bar with steps for this board', J("/Plug the Uno/.test(document.querySelector('.modal .fl-how').textContent)")); ctext('C++ sketch', '.modal button'); c.pump(.2); check('shows the C++ sketch', 'dht11(2' in J("[...document.querySelectorAll('.modal .code')].pop().textContent")); c.key('Escape', vk=27); c.key('Escape', vk=27); check('Escape closes both', not J("!!document.querySelector('.modal')"))
+
 group('Missions from the menu'); J("OHM.App.go('missions')"); c.pump(.3); click('[data-mission="c:night"]'); c.pump(.3); ctext('Test my build'); c.pump(.2); check('empty bench is told what is missing', 'needs' in J("document.querySelector('.screen.on .results').textContent")); ctext('Show me a working example'); c.pump(.3); ctext('Test my build'); c.pump(.4); check('example wins three stars', J("OHM.Progress.missions['c:night']") == 3); shot('07_mission')
 
 group('Robot bay by hand'); J("OHM.App.go('robot')"); c.pump(.5)
@@ -130,7 +154,7 @@ for l in J("OHM.LESSONS.map(l=>[l.id,l.steps.length])"):
             c.pump(.2)
             if J("OHM.Coach.i") != i or not J("OHM.Coach.on"): break
         else: bad += f' step {i} never completed;'
-    ok = J("!!document.querySelector('.modal')&&document.querySelector('.modal h2').textContent") == 'Lesson complete'
+    ok = J("[...document.querySelectorAll('.modal h2')].map(e=>e.textContent).join()") == 'Lesson complete'
     check(l[0], ok and not bad, bad); J("[...document.querySelectorAll('.modal .btn')].forEach(b=>b.getAttribute('aria-label')==='Close'&&b.click())")
 check('all lessons recorded', J("Object.keys(OHM.Progress.lessons).length") == J("OHM.LESSONS.length"))
 
@@ -156,7 +180,7 @@ for l in J("OHM.LESSONS.map(l=>[l.id,l.steps.length])"):
             if J("OHM.Coach.i") != i or not J("OHM.Coach.on"): break
             c.pump(.2)
         else: bad = f'step {i} never completed'; break
-    ok = J("!!document.querySelector('.modal')&&document.querySelector('.modal h2').textContent") == 'Lesson complete'
+    ok = J("[...document.querySelectorAll('.modal h2')].map(e=>e.textContent).join()") == 'Lesson complete'
     texts = [J(f"OHM.LESSONS.find(l=>l.id==='{l[0]}').steps[{i}].t") for i in need]
     check(l[0], ok and not bad, bad); [print('         not done by mouse alone:', t[:110]) for t in texts]; J("[...document.querySelectorAll('.modal .btn')].forEach(b=>b.getAttribute('aria-label')==='Close'&&b.click())")
 print(f'  {hand} steps done by mouse, {shown} needed Show me')
