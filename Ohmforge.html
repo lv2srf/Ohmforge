@@ -2183,11 +2183,13 @@ const LESSONS=[
 
 /* --- Sensor kit labs, made from the demos --- */
 const partSpot=t=>{const c=L_.find(t);if(!c)return null;const q=CS.bench.toPage(c.x,c.y);return spot(q[0],q[1],38)};
+/* a part placed by hand starts with the settings of the lab too, for example a dark room */
+const setUp=(p,step)=>{let done=false;return{...step,init:()=>{done=false},ok:()=>{const q=L_.find(p.type);if(!q)return false;if(!done){done=true;if(Object.entries(p.props||{}).some(([k,v])=>q.props[k]!==v)){Object.assign(q.props,p.props);CS.structure();CS.renderInsp()}}return true}}};
 function kitLab(D){const C=kitCircuit(D),q=P[D.k],id=Object.fromEntries(C.parts.map(p=>[p.id,p])),pre=new Set(D.pre||[]),steps=[],inPre=w=>[w.a[0],w.b[0]].every(k=>k==='m'||pre.has(k)),bd={uno:'Elegoo Uno R3',esp32s3:'ESP32-S3',pico:'Raspberry Pi Pico'}[D.board];
   const show=pn=>pn.replace(/^GND\d$/,'GND');
   steps.push(info(`<b>${q.name}</b>. ${q.info}`));
   if(!pre.size)steps.push(add(D.board,id.m.x,id.m.y,`Drag an <b>${bd}</b> onto the bench.`.replace('an <b>R','a <b>R')));else steps.push(info(`The <b>${bd}</b> is on the bench. ${D.preText}`));
-  for(const p of C.parts)if(p.id!=='m'&&!pre.has(p.id))steps.push(add(p.type,p.x,p.y,p.id==='s'?`Add the <b>${q.name}</b>. You find it in the list under Elegoo 37 sensor kit.`:`Add the <b>${P[p.type].name}</b> too.`,p.props));
+  for(const p of C.parts)if(p.id!=='m'&&!pre.has(p.id))steps.push(setUp(p,add(p.type,p.x,p.y,p.id==='s'?`Add the <b>${q.name}</b>. You find it in the list under Elegoo 37 sensor kit.`:`Add the <b>${P[p.type].name}</b> too.`,p.props)));
   for(const w of C.wires)if(!inPre(w)){const [a,z]=[w.a,w.b],ta=id[a[0]].type,tz=id[z[0]].type;const part=([k,pn],t)=>{if(k==='s')return` of the module`;if(k==='m')return'';const o=pre.has(k)&&C.wires.map(q=>q.a[0]===k&&q.b[0]==='m'?q.b[1]:q.b[0]===k&&q.a[0]==='m'?q.a[1]:null).find(Boolean);return o?` of the ${P[t].name.toLowerCase()} on ${show(o)}`:` of the ${P[t].name}`};
     steps.push(wire(ta,a[1],tz,z[1],`Wire <b>${show(a[1])}</b>${part(a,ta)} to <b>${show(z[1])}</b>${part(z,tz)}.`,[a,z].some(k=>pre.has(k[0]))?[a,z].map(k=>pre.has(k[0])?k[0]:null):null))}
   const want=[];walkBlocks(C.parts[0].prog,n=>{const pins=Object.entries(B[n.t].args).filter(([,v])=>v.t==='pin').map(([k])=>[k,n.a[k]]);if(pins.length)want.push([n.t,pins])});
